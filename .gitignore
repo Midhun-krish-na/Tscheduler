@@ -1,0 +1,29 @@
+# .gitignore
+
+# --- Python / Django Baseline ---
+__pycache__/
+*.py[cod]
+*$py.class
+venv/
+ENV/
+env/
+.env
+
+# --- Database ---
+*.sqlite3
+
+# --- Node / React Baseline ---
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+frontend/dist/
+frontend/.env.local
+frontend/.env.*.local
+
+# --- IDE / System Artifacts ---
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

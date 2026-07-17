@@ -27,6 +27,7 @@ INSTALLED_APPS = [
     'django.contrib.staticfiles',
     'authentication',
     'academy',
+    'scheduler',
     'rest_framework',
     'rest_framework_simplejwt',
     # Add any of your custom apps here (e.g., 'rest_framework')

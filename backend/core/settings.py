@@ -19,6 +19,7 @@ ALLOWED_HOSTS = os.getenv("ALLOWED_HOSTS", "localhost").split(",")
 ROOT_URLCONF = 'core.urls'
 
 INSTALLED_APPS = [
+    'corsheaders',
     'django.contrib.admin',
     'django.contrib.auth',
     'django.contrib.contenttypes',
@@ -34,6 +35,7 @@ INSTALLED_APPS = [
 ]
 
 MIDDLEWARE = [
+    'corsheaders.middleware.CorsMiddleware',
     'django.middleware.security.SecurityMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
@@ -97,3 +99,14 @@ SIMPLE_JWT = {
 STATIC_URL = 'static/'
 
 AUTH_USER_MODEL = 'authentication.User'
+
+# CORS Configurations
+CORS_ALLOWED_ORIGINS = [
+    "http://localhost:3000",  # Standard React development port
+    "http://localhost:5173",  # Standard Vite/React development port
+    "http://127.0.0.1:3000",
+    "http://127.0.0.1:5173",
+]
+
+# If your frontend needs to send credentials like cookies/sessions
+CORS_ALLOW_CREDENTIALS = True

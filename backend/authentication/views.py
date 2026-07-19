@@ -1,3 +1,10 @@
-from django.shortcuts import render
+# backend/authentication/views.py
+from rest_framework_simplejwt.views import TokenObtainPairView
+from .serializers import CustomTokenObtainPairSerializer
 
-# Create your views here.
+class CustomTokenObtainPairView(TokenObtainPairView):
+    """
+    Custom Login View that swaps out the default token layout 
+    for our role-injected CustomTokenObtainPairSerializer.
+    """
+    serializer_class = CustomTokenObtainPairSerializer

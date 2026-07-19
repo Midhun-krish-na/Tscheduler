@@ -9,7 +9,6 @@ export const Login: React.FC = () => {
   const { login } = useAuth();
   const navigate = useNavigate();
 
-  // 1. Local state management for form values and runtime status
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -21,13 +20,9 @@ export const Login: React.FC = () => {
     setIsLoading(true);
 
     try {
-      // 2. Fire the credentials to your partner's backend API client
       const response = await authService.login({ email, password });
-      
-      // 3. Save the token and user payload into global Auth State (and localStorage)
       login(response.access, response.user);
 
-      // 4. Role-Based Routing: Dynamically funnel users to their authorized workspace
       const userRole = response.user.role;
       if (userRole === 'HOD') {
         navigate('/hod/dashboard');
@@ -38,13 +33,9 @@ export const Login: React.FC = () => {
       } else {
         navigate('/unauthorized');
       }
-    }  catch (err) {
-      // Cast the error safely using Axios check utilities
+    } catch (err) {
       const axiosError = err as AxiosError<{ detail?: string; message?: string }>;
-      
       console.error('Authentication gate error:', axiosError);
-      
-      // Extract the server error string safely with optional chaining
       const serverMessage = axiosError.response?.data?.detail || axiosError.response?.data?.message;
       setError(serverMessage || 'Invalid email credentials or password. Please try again.');
     } finally {
@@ -53,54 +44,78 @@ export const Login: React.FC = () => {
   };
 
   return (
-    <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100vh', fontFamily: 'sans-serif', backgroundColor: '#f5f5f5' }}>
-      <form onSubmit={handleSubmit} style={{ padding: '2rem', backgroundColor: 'white', border: '1px solid #e0e0e0', borderRadius: '8px', width: '340px', display: 'flex', flexDirection: 'column', gap: '1.2rem', boxShadow: '0 4px 6px rgba(0,0,0,0.05)' }}>
-        <div style={{ textAlign: 'center', marginBottom: '0.5rem' }}>
-          <h2 style={{ margin: '0 0 0.5rem 0', color: '#333' }}>Tscheduler Login</h2>
-          <p style={{ margin: 0, fontSize: '0.875rem', color: '#666' }}>Academic Management System</p>
+    <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4 sm:px-6 lg:px-8">
+      <div className="w-full max-w-md space-y-8 rounded-2xl border border-slate-100 bg-white p-8 shadow-xl shadow-slate-100/50">
+        <div className="text-center">
+          <h2 className="bg-gradient-to-r from-blue-600 to-indigo-600 bg-clip-text text-3xl font-extrabold tracking-tight text-transparent">
+            Tscheduler Login
+          </h2>
+          <p className="mt-2 text-sm text-slate-500 font-medium">
+            Academic Management System
+          </p>
         </div>
-        
-        {/* Error Alert Bar */}
+
         {error && (
-          <div style={{ padding: '0.75rem', backgroundColor: '#fff5f5', color: '#e53e3e', border: '1px solid #fed7d7', borderRadius: '4px', fontSize: '0.875rem' }}>
-            {error}
+          <div className="rounded-lg border border-red-100 bg-red-50 p-4 text-sm text-red-600">
+            <div className="flex items-center gap-2">
+              <span className="text-base">⚠️</span>
+              <span className="font-semibold">{error}</span>
+            </div>
           </div>
         )}
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
-          <label style={{ fontSize: '0.875rem', fontWeight: 600, color: '#4a5568' }}>Email Address</label>
-          <input 
-            type="email" 
-            value={email} 
-            onChange={(e) => setEmail(e.target.value)} 
-            required 
-            disabled={isLoading}
-            placeholder="name@institution.edu"
-            style={{ padding: '0.6rem', borderRadius: '4px', border: '1px solid #cbd5e0', fontSize: '1rem', outline: 'none' }} 
-          />
-        </div>
+        <form className="mt-8 space-y-6" onSubmit={handleSubmit}>
+          <div className="space-y-4">
+            <div>
+              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600">
+                Email Address
+              </label>
+              <input
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                required
+                disabled={isLoading}
+                placeholder="name@institution.edu"
+                className="mt-1 block w-full rounded-lg border border-slate-200 bg-slate-50/50 px-4 py-3 text-slate-800 placeholder-slate-400 outline-none transition-all focus:border-blue-500 focus:bg-white focus:ring-2 focus:ring-blue-100 disabled:cursor-not-allowed disabled:opacity-60"
+              />
+            </div>
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
-          <label style={{ fontSize: '0.875rem', fontWeight: 600, color: '#4a5568' }}>Password</label>
-          <input 
-            type="password" 
-            value={password} 
-            onChange={(e) => setPassword(e.target.value)} 
-            required 
-            disabled={isLoading}
-            placeholder="••••••••"
-            style={{ padding: '0.6rem', borderRadius: '4px', border: '1px solid #cbd5e0', fontSize: '1rem', outline: 'none' }} 
-          />
-        </div>
+            <div>
+              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600">
+                Password
+              </label>
+              <input
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+                disabled={isLoading}
+                placeholder="••••••••"
+                className="mt-1 block w-full rounded-lg border border-slate-200 bg-slate-50/50 px-4 py-3 text-slate-800 placeholder-slate-400 outline-none transition-all focus:border-blue-500 focus:bg-white focus:ring-2 focus:ring-blue-100 disabled:cursor-not-allowed disabled:opacity-60"
+              />
+            </div>
+          </div>
 
-        <button 
-          type="submit" 
-          disabled={isLoading}
-          style={{ padding: '0.75rem', backgroundColor: isLoading ? '#a0aec0' : '#3182ce', color: 'white', border: 'none', borderRadius: '4px', cursor: isLoading ? 'not-allowed' : 'pointer', fontWeight: 'bold', fontSize: '1rem', marginTop: '0.5rem', transition: 'background-color 0.2s' }}
-        >
-          {isLoading ? 'Verifying Session...' : 'Sign In'}
-        </button>
-      </form>
+          <button
+            type="submit"
+            disabled={isLoading}
+            className="flex w-full justify-center rounded-lg bg-blue-600 px-4 py-3 text-sm font-semibold text-white shadow-md shadow-blue-200 transition-all hover:bg-blue-700 hover:shadow-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:shadow-none"
+          >
+            {isLoading ? (
+              <span className="flex items-center gap-2">
+                <svg className="h-4 w-4 animate-spin text-white" viewBox="0 0 24 24" fill="none">
+                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+                </svg>
+                Verifying Session...
+              </span>
+            ) : (
+              'Sign In'
+            )}
+          </button>
+        </form>
+      </div>
     </div>
   );
 };

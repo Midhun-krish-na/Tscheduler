@@ -13,53 +13,65 @@ export const DashboardLayout: React.FC = () => {
   };
 
   return (
-    <div style={{ display: 'flex', height: '100vh', fontFamily: 'sans-serif', overflow: 'hidden' }}>
-      {/* Structural Sidebar Navigation Panel */}
-      <aside style={{ width: '260px', backgroundColor: '#1a202c', color: 'white', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', padding: '1.5rem' }}>
-        <div>
-          <h3 style={{ margin: '0 0 2rem 0', color: '#63b3ed', letterSpacing: '1px' }}>TSCHEDULER Shell</h3>
-          <nav style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-            <div style={{ padding: '0.75rem 1rem', backgroundColor: '#2d3748', borderRadius: '4px', cursor: 'pointer', fontWeight: 500 }}>
-              📌 Main Workspace
+    <div className="flex h-screen overflow-hidden bg-slate-50 font-sans">
+      {/* Sidebar Navigation */}
+      <aside className="flex w-64 flex-col justify-between bg-slate-900 p-6 text-white shadow-xl">
+        <div className="space-y-6">
+          <div className="flex items-center gap-2 border-b border-slate-800 pb-4">
+            <span className="text-2xl">🗓️</span>
+            <span className="text-xl font-bold tracking-wider text-blue-400">TSCHEDULER</span>
+          </div>
+          
+          <nav className="space-y-2">
+            <div className="flex items-center gap-3 rounded-lg bg-slate-800 px-4 py-3 text-sm font-semibold text-blue-400 transition-colors cursor-pointer">
+              <span>📌</span>
+              <span>Main Workspace</span>
             </div>
-            <div style={{ padding: '0.75rem 1rem', color: '#a0aec0', borderRadius: '4px', cursor: 'not-allowed' }}>
-              ⚙️ System Settings
+            <div className="flex items-center gap-3 rounded-lg px-4 py-3 text-sm font-medium text-slate-400 transition-colors cursor-not-allowed hover:bg-slate-800/30 hover:text-slate-300">
+              <span>⚙️</span>
+              <span>System Settings</span>
             </div>
           </nav>
         </div>
 
-        {/* User Identity Matrix and Action Nodes */}
-        <div style={{ borderTop: '1px solid #4a5568', paddingTop: '1rem', display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-          <div style={{ fontSize: '0.85rem' }}>
-            <div style={{ color: '#a0aec0', fontWeight: 'bold' }}>Active Session:</div>
-            <div style={{ textOverflow: 'ellipsis', overflow: 'hidden', whiteSpace: 'nowrap' }} title={user?.email}>
+        {/* Identity & Action Hub */}
+        <div className="border-t border-slate-800 pt-6 space-y-4">
+          <div className="rounded-xl bg-slate-800/50 p-4 space-y-2">
+            <span className="text-xs uppercase tracking-wider text-slate-500 font-bold block">
+              Session Active
+            </span>
+            <p className="truncate text-sm font-medium text-slate-200" title={user?.email}>
               {user?.email}
-            </div>
-            <span style={{ display: 'inline-block', marginTop: '0.25rem', padding: '0.1rem 0.5rem', backgroundColor: '#4a5568', borderRadius: '12px', fontSize: '0.75rem', fontWeight: 'bold', color: '#cbd5e0' }}>
-              {user?.role} Node
+            </p>
+            <span className="inline-flex items-center rounded-full bg-blue-900/40 px-2.5 py-0.5 text-xs font-semibold text-blue-300 ring-1 ring-inset ring-blue-400/30">
+              {user?.role}
             </span>
           </div>
+
           <button 
             onClick={handleLogout}
-            style={{ width: '100%', padding: '0.6rem', backgroundColor: '#e53e3e', color: 'white', border: 'none', borderRadius: '4px', fontWeight: 'bold', cursor: 'pointer', transition: 'background 0.2s' }}
+            className="w-full rounded-lg bg-red-600/95 py-2.5 text-sm font-semibold text-white shadow-md shadow-red-900/20 transition-all hover:bg-red-700 hover:shadow-lg"
           >
             Terminal Logout
           </button>
         </div>
       </aside>
 
-      {/* Primary Workspace View Frame */}
-      <main style={{ flex: 1, backgroundColor: '#f7fafc', overflowY: 'auto', display: 'flex', flexDirection: 'column' }}>
-        {/* Top Status Banner */}
-        <header style={{ height: '60px', backgroundColor: 'white', borderBottom: '1px solid #e2e8f0', display: 'flex', alignItems: 'center', justifyContent: 'flex-end', padding: '0 2rem' }}>
-          <span style={{ color: '#4a5568', fontSize: '0.9rem', fontWeight: 500 }}>
-            Operational Status: 🟢 Connected
+      {/* Primary Content View Frame */}
+      <main className="flex flex-1 flex-col overflow-y-auto">
+        {/* Top Header */}
+        <header className="flex h-16 items-center justify-end border-b border-slate-200 bg-white px-8 shadow-sm shadow-slate-100/40">
+          <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-emerald-600 bg-emerald-50 px-3 py-1 rounded-full">
+            <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+            System Status: Connected
           </span>
         </header>
 
-        {/* Dynamic Nested Content Anchor */}
-        <div style={{ padding: '2rem', flex: 1 }}>
-          <Outlet />
+        {/* Nested Content Container */}
+        <div className="flex-1 p-8">
+          <div className="h-full rounded-2xl border border-slate-100 bg-white p-6 shadow-sm">
+            <Outlet />
+          </div>
         </div>
       </main>
     </div>

@@ -32,6 +32,23 @@ class TimeSlot(models.Model):
         return f"{self.get_day_display()} ({self.start_time.strftime('%I:%M %p')} - {self.end_time.strftime('%I:%M %p')})"
 
 
+class FacultyPreference(models.Model):
+    """Allows instructors to set preferred or unavailable timeslots."""
+    class PreferenceType(models.TextChoices):
+        PREFERRED = 'PREFERRED', 'Preferred'
+        UNAVAILABLE = 'UNAVAILABLE', 'Unavailable'
+
+    faculty = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='preferences')
+    timeslot = models.ForeignKey(TimeSlot, on_delete=models.CASCADE)
+    preference_type = models.CharField(max_length=12, choices=PreferenceType.choices, default=PreferenceType.PREFERRED)
+
+    class Meta:
+        unique_together = ('faculty', 'timeslot')
+
+    def __str__(self):
+        return f"{self.faculty.get_full_name()} - {self.timeslot} [{self.preference_type}]"
+    
+
 class WeeklySchedule(models.Model):
     """
     The master schedule model linking a course, instructor, 

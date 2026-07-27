@@ -104,8 +104,10 @@ AUTH_USER_MODEL = 'authentication.User'
 CORS_ALLOWED_ORIGINS = [
     "http://localhost:3000",  # Standard React development port
     "http://localhost:5173",  # Standard Vite/React development port
+    "http://localhost:8000",  
     "http://127.0.0.1:3000",
     "http://127.0.0.1:5173",
+    "http://127.0.0.1:8000",
 ]
 
 # If your frontend needs to send credentials like cookies/sessions

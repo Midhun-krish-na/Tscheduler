@@ -55,6 +55,7 @@ class Course(models.Model):
     code = models.CharField(max_length=20, unique=True)  # e.g., 'CS301'
     title = models.CharField(max_length=150)
     credits = models.PositiveIntegerField(default=3)
+    expected_students = models.PositiveIntegerField(default=30)  # NEW: Added student count check
     
     # Primary Faculty instructor assigned to this course
     instructor = models.ForeignKey(

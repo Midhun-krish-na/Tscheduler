@@ -13,9 +13,14 @@ export const authService = {
   },
 
   /**
-   * Optional: Revokes current server session token or manages clean logout tracking
+   * Optional: Revokes current server session token or manages clean logout tracking.
+   * The backend currently exposes login/register/refresh only, so this becomes a no-op.
    */
   logout: async (): Promise<void> => {
-    await apiClient.post('/auth/logout/');
+    try {
+      await apiClient.post('/auth/logout/');
+    } catch {
+      // No-op: the backend does not expose a logout endpoint.
+    }
   }
 };

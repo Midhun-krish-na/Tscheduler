@@ -5,8 +5,9 @@ from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
 from rest_framework import permissions
 
+
 from .permissions import IsHODOrReadOnly
-from .services import TimetableGenerator
+from .services import CSPScheduler
 from .models import WeeklySchedule, TimeSlot, FacultyPreference
 from .serializers import TimeSlotSerializer, WeeklyScheduleSerializer, FacultyPreferenceSerializer
 from academy.models import Classroom, Course
@@ -33,17 +34,25 @@ class WeeklyScheduleViewSet(viewsets.ModelViewSet):
 
 class GenerateTimetableView(APIView):
     """
-    POST endpoint to trigger the automated scheduling engine.
+    POST endpoint allowing HOD users to trigger the CSP 
+    backtracking automated timetable generation engine.
     """
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsHODOrReadOnly]
 
     def post(self, request):
-        generator = TimetableGenerator()
-        results = generator.generate()
-        
-        if results["success"]:
-            return Response(results, status=status.HTTP_201_CREATED)
-        return Response(results, status=status.HTTP_422_UNPROCESSABLE_ENTITY)
+        scheduler = CSPScheduler()
+        result = scheduler.generate()
+
+        if result["success"]:
+            return Response({
+                "message": "Timetable generated successfully via CSP solver!",
+                "data": result
+            }, status=status.HTTP_201_CREATED)
+        else:
+            return Response({
+                "message": "Timetable generation failed due to unsatisfiable constraints.",
+                "data": result
+            }, status=status.HTTP_400_BAD_REQUEST)
 
 class MyScheduleView(APIView):
     """
@@ -119,3 +128,115 @@ class FacultyPreferenceViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         # Ensure faculty members can only view and manage their own preferences
         return FacultyPreference.objects.filter(faculty=self.request.user).select_related('timeslot')
+
+class ExportScheduleCSVView(APIView):
+    """
+    GET endpoint allowing users to download their personalized schedule as a CSV file.
+    """
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        user = request.user
+        
+        # Filter schedule based on user role
+        if user.role == 'STUDENT':
+            dept_id = getattr(user.student_profile, 'department_id', None) if hasattr(user, 'student_profile') else None
+            schedules = WeeklySchedule.objects.filter(course__department_id=dept_id) if dept_id else WeeklySchedule.objects.all()
+        elif user.role == 'FACULTY':
+            schedules = WeeklySchedule.objects.filter(instructor=user)
+        else:  # HOD or Admin gets full schedule
+            schedules = WeeklySchedule.objects.all()
+
+        schedules = schedules.select_related('course', 'classroom', 'timeslot', 'instructor')
+
+        # Create HTTP response with CSV headers
+        response = HttpResponse(content_type='text/csv')
+        response['Content-Disposition'] = f'attachment; filename="{user.username}_schedule.csv"'
+
+        writer = csv.writer(response)
+        writer.writerow(['Day', 'Start Time', 'End Time', 'Course Code', 'Course Title', 'Classroom', 'Instructor'])
+
+        for item in schedules:
+            writer.writerow([
+                item.timeslot.get_day_display(),
+                item.timeslot.start_time.strftime('%H:%M'),
+                item.timeslot.end_time.strftime('%H:%M'),
+                item.course.code,
+                item.course.title,
+                item.classroom.room_number,
+                item.instructor.get_full_name() or item.instructor.username
+            ])
+
+        return response
+
+
+class ExportSchedulePDFView(APIView):
+    """
+    GET endpoint allowing users to download a formatted PDF document of their schedule.
+    """
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        user = request.user
+
+        # Filter schedule based on user role
+        if user.role == 'STUDENT':
+            dept_id = getattr(user.student_profile, 'department_id', None) if hasattr(user, 'student_profile') else None
+            schedules = WeeklySchedule.objects.filter(course__department_id=dept_id) if dept_id else WeeklySchedule.objects.all()
+        elif user.role == 'FACULTY':
+            schedules = WeeklySchedule.objects.filter(instructor=user)
+        else:  # HOD or Admin
+            schedules = WeeklySchedule.objects.all()
+
+        schedules = schedules.select_related('course', 'classroom', 'timeslot', 'instructor')
+
+        # Create PDF response
+        response = HttpResponse(content_type='application/pdf')
+        response['Content-Disposition'] = f'attachment; filename="{user.username}_schedule.pdf"'
+
+        doc = SimpleDocTemplate(response, pagesize=letter)
+        elements = []
+        styles = getSampleStyleSheet()
+
+        # Title
+        title_style = ParagraphStyle(
+            'TitleStyle',
+            parent=styles['Heading1'],
+            fontSize=18,
+            spaceAfter=12,
+            textColor=colors.HexColor('#1E293B')
+        )
+        elements.append(Paragraph(f"Weekly Schedule - {user.get_full_name() or user.username}", title_style))
+        elements.append(Paragraph(f"Role: {user.role}", styles['Normal']))
+        elements.append(Spacer(1, 16))
+
+        # Table Data
+        data = [['Day', 'Time', 'Course', 'Room', 'Instructor']]
+        for item in schedules:
+            time_str = f"{item.timeslot.start_time.strftime('%H:%M')} - {item.timeslot.end_time.strftime('%H:%M')}"
+            data.append([
+                item.timeslot.get_day_display(),
+                time_str,
+                f"{item.course.code}: {item.course.title}",
+                item.classroom.room_number,
+                item.instructor.get_full_name() or item.instructor.username
+            ])
+
+        # PDF Table Styling
+        table = Table(data, colWidths=[60, 90, 160, 60, 110])
+        table.setStyle(TableStyle([
+            ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#2563EB')),
+            ('TEXTCOLOR', (0, 0), (-1, 0), colors.whitesmoke),
+            ('ALIGN', (0, 0), (-1, -1), 'LEFT'),
+            ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
+            ('FONTSIZE', (0, 0), (-1, 0), 10),
+            ('BOTTOMPADDING', (0, 0), (-1, 0), 8),
+            ('BACKGROUND', (0, 1), (-1, -1), colors.HexColor('#F8FAFC')),
+            ('GRID', (0, 0), (-1, -1), 0.5, colors.HexColor('#CBD5E1')),
+            ('FONTNAME', (0, 1), (-1, -1), 'Helvetica'),
+            ('FONTSIZE', (0, 1), (-1, -1), 9),
+        ]))
+
+        elements.append(table)
+        doc.build(elements)
+        return response

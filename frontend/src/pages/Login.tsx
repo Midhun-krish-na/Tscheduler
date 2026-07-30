@@ -35,7 +35,6 @@ export const Login: React.FC = () => {
       }
     } catch (err) {
       const axiosError = err as AxiosError<{ detail?: string; message?: string }>;
-      console.error('Authentication gate error:', axiosError);
       const serverMessage = axiosError.response?.data?.detail || axiosError.response?.data?.message;
       setError(serverMessage || 'Invalid email credentials or password. Please try again.');
     } finally {
@@ -44,30 +43,39 @@ export const Login: React.FC = () => {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4 sm:px-6 lg:px-8">
-      <div className="w-full max-w-md space-y-8 rounded-2xl border border-slate-100 bg-white p-8 shadow-xl shadow-slate-100/50">
+    <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-slate-900 px-4 py-12 sm:px-6 lg:px-8">
+      {/* Background Decorative Glows */}
+      <div className="absolute -left-20 -top-20 h-96 w-96 rounded-full bg-blue-600/20 blur-3xl" />
+      <div className="absolute -bottom-20 -right-20 h-96 w-96 rounded-full bg-indigo-600/20 blur-3xl" />
+
+      {/* Main Login Card */}
+      <div className="relative w-full max-w-md space-y-8 rounded-2xl border border-slate-800 bg-slate-900/80 p-8 shadow-2xl backdrop-blur-xl">
+        {/* Header */}
         <div className="text-center">
-          <h2 className="bg-gradient-to-r from-blue-600 to-indigo-600 bg-clip-text text-3xl font-extrabold tracking-tight text-transparent">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-500 font-bold text-white shadow-lg shadow-blue-500/30">
+            Ts
+          </div>
+          <h2 className="mt-4 bg-gradient-to-r from-white via-slate-100 to-slate-400 bg-clip-text text-3xl font-extrabold tracking-tight text-transparent">
             Tscheduler Login
           </h2>
-          <p className="mt-2 text-sm text-slate-500 font-medium">
-            Academic Management System
+          <p className="mt-2 text-sm text-slate-400">
+            Academic Management & Scheduling System
           </p>
         </div>
 
+        {/* Error Alert */}
         {error && (
-          <div className="rounded-lg border border-red-100 bg-red-50 p-4 text-sm text-red-600">
-            <div className="flex items-center gap-2">
-              <span className="text-base">⚠️</span>
-              <span className="font-semibold">{error}</span>
-            </div>
+          <div className="flex items-center gap-3 rounded-xl border border-red-500/20 bg-red-500/10 p-4 text-sm text-red-400">
+            <span className="text-lg">⚠️</span>
+            <span className="font-medium">{error}</span>
           </div>
         )}
 
-        <form className="mt-8 space-y-6" onSubmit={handleSubmit}>
+        {/* Form */}
+        <form className="space-y-6" onSubmit={handleSubmit}>
           <div className="space-y-4">
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600">
+              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300">
                 Email Address
               </label>
               <input
@@ -77,12 +85,12 @@ export const Login: React.FC = () => {
                 required
                 disabled={isLoading}
                 placeholder="name@institution.edu"
-                className="mt-1 block w-full rounded-lg border border-slate-200 bg-slate-50/50 px-4 py-3 text-slate-800 placeholder-slate-400 outline-none transition-all focus:border-blue-500 focus:bg-white focus:ring-2 focus:ring-blue-100 disabled:cursor-not-allowed disabled:opacity-60"
+                className="mt-1 block w-full rounded-xl border border-slate-700 bg-slate-800/50 px-4 py-3 text-slate-100 placeholder-slate-500 transition-all focus:border-blue-500 focus:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/20 disabled:cursor-not-allowed disabled:opacity-50"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600">
+              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300">
                 Password
               </label>
               <input
@@ -92,7 +100,7 @@ export const Login: React.FC = () => {
                 required
                 disabled={isLoading}
                 placeholder="••••••••"
-                className="mt-1 block w-full rounded-lg border border-slate-200 bg-slate-50/50 px-4 py-3 text-slate-800 placeholder-slate-400 outline-none transition-all focus:border-blue-500 focus:bg-white focus:ring-2 focus:ring-blue-100 disabled:cursor-not-allowed disabled:opacity-60"
+                className="mt-1 block w-full rounded-xl border border-slate-700 bg-slate-800/50 px-4 py-3 text-slate-100 placeholder-slate-500 transition-all focus:border-blue-500 focus:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/20 disabled:cursor-not-allowed disabled:opacity-50"
               />
             </div>
           </div>
@@ -100,7 +108,7 @@ export const Login: React.FC = () => {
           <button
             type="submit"
             disabled={isLoading}
-            className="flex w-full justify-center rounded-lg bg-blue-600 px-4 py-3 text-sm font-semibold text-white shadow-md shadow-blue-200 transition-all hover:bg-blue-700 hover:shadow-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:shadow-none"
+            className="flex w-full items-center justify-center rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-4 py-3.5 text-sm font-semibold text-white shadow-lg shadow-blue-600/25 transition-all hover:from-blue-500 hover:to-indigo-500 hover:shadow-blue-600/40 focus:outline-none focus:ring-2 focus:ring-blue-500/50 focus:ring-offset-2 focus:ring-offset-slate-900 disabled:cursor-not-allowed disabled:opacity-60"
           >
             {isLoading ? (
               <span className="flex items-center gap-2">

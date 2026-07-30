@@ -6,7 +6,18 @@ export interface User {
   id: number;
   email: string;
   username: string;
-  role: UserRole;
+  first_name: string;
+  last_name: string;
+  role: 'HOD' | 'FACULTY' | 'STUDENT';
+  department: string | null; // Nullable if not assigned to a department
+  semester?: number | null;
+  roll_number?: string | null;
+}
+
+export interface AuthResponse {
+  access: string;
+  refresh: string;
+  user: User;
 }
 
 export interface AuthState {

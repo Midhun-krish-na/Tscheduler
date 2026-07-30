@@ -1,12 +1,29 @@
 # backend/scheduler/serializers.py
 from rest_framework import serializers
-from .models import TimeSlot, WeeklySchedule
+from .models import TimeSlot, WeeklySchedule, FacultyPreference
 from academy.serializers import CourseSerializer, ClassroomSerializer, UserMinimalSerializer
 
 class TimeSlotSerializer(serializers.ModelSerializer):
     class Meta:
         model = TimeSlot
         fields = ['id', 'day', 'start_time', 'end_time']
+
+class FacultyPreferenceSerializer(serializers.ModelSerializer):
+    timeslot_details = TimeSlotSerializer(source='timeslot', read_only=True)
+
+    class Meta:
+        model = FacultyPreference
+        fields = ['id', 'timeslot', 'timeslot_details', 'preference_type']
+
+    def create(self, validated_data):
+        # Automatically attach the logged-in user as faculty
+        user = self.context['request'].user
+        preference, _ = FacultyPreference.objects.update_or_create(
+            faculty=user,
+            timeslot=validated_data['timeslot'],
+            defaults={'preference_type': validated_data['preference_type']}
+        )
+        return preference
 
 
 class WeeklyScheduleSerializer(serializers.ModelSerializer):

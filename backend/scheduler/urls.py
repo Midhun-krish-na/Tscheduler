@@ -4,6 +4,7 @@ from rest_framework.routers import DefaultRouter
 from .views import (
     TimeSlotViewSet, 
     WeeklyScheduleViewSet, 
+    FacultyPreferenceViewSet,  # Added
     GenerateTimetableView,
     MyScheduleView,
     HODStatsView
@@ -12,6 +13,7 @@ from .views import (
 router = DefaultRouter()
 router.register(r'timeslots', TimeSlotViewSet, basename='timeslot')
 router.register(r'schedules', WeeklyScheduleViewSet, basename='schedule')
+router.register(r'preferences', FacultyPreferenceViewSet, basename='preference') # Added
 
 urlpatterns = [
     path('', include(router.urls)),

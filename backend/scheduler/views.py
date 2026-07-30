@@ -3,13 +3,13 @@ from rest_framework import viewsets, status
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
+from rest_framework import permissions
 
-from .models import TimeSlot, WeeklySchedule
-from .serializers import TimeSlotSerializer, WeeklyScheduleSerializer
 from .services import TimetableGenerator
-from .models import WeeklySchedule, TimeSlot
+from .models import WeeklySchedule, TimeSlot, FacultyPreference
+from .serializers import TimeSlotSerializer, WeeklyScheduleSerializer, FacultyPreferenceSerializer
 from academy.models import Classroom, Course
-from .serializers import WeeklyScheduleSerializer
+
 
 class TimeSlotViewSet(viewsets.ModelViewSet):
     """
@@ -105,3 +105,15 @@ class HODStatsView(APIView):
                 "utilization_rate_percentage": utilization_rate
             }
         }, status=status.HTTP_200_OK)
+
+class FacultyPreferenceViewSet(viewsets.ModelViewSet):
+    """
+    API endpoint allowing faculty to view, set, or delete 
+    their timeslot preferences (PREFERRED / UNAVAILABLE).
+    """
+    serializer_class = FacultyPreferenceSerializer
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_queryset(self):
+        # Ensure faculty members can only view and manage their own preferences
+        return FacultyPreference.objects.filter(faculty=self.request.user).select_related('timeslot')

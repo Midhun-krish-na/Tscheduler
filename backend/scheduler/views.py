@@ -5,6 +5,7 @@ from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
 from rest_framework import permissions
 
+from .permissions import IsHODOrReadOnly
 from .services import TimetableGenerator
 from .models import WeeklySchedule, TimeSlot, FacultyPreference
 from .serializers import TimeSlotSerializer, WeeklyScheduleSerializer, FacultyPreferenceSerializer
@@ -22,11 +23,12 @@ class TimeSlotViewSet(viewsets.ModelViewSet):
 
 class WeeklyScheduleViewSet(viewsets.ModelViewSet):
     """
-    API endpoint to manage and view the master weekly timetable.
+    API endpoint allowing users to view schedules, and HODs 
+    to manually override/swap classroom or timeslot allocations via PATCH.
     """
-    queryset = WeeklySchedule.objects.all()
+    queryset = WeeklySchedule.objects.all().select_related('course', 'classroom', 'timeslot', 'instructor')
     serializer_class = WeeklyScheduleSerializer
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsHODOrReadOnly]
 
 
 class GenerateTimetableView(APIView):

@@ -8,8 +8,9 @@ from .views import (
     GenerateTimetableView,
     MyScheduleView,
     HODStatsView,
-    ExportScheduleCSVView,  # Added
-    ExportSchedulePDFView   # Added
+    ExportScheduleCSVView,
+    ExportSchedulePDFView,
+    ScheduleGridView  # Added
 )
 
 router = DefaultRouter()
@@ -25,6 +26,7 @@ urlpatterns = [
     
     # Role-Specific Dashboard API Endpoints
     path('my-schedule/', MyScheduleView.as_view(), name='my_schedule'),
+    path('grid/', ScheduleGridView.as_view(), name='schedule_grid'), # Added
     path('stats/', HODStatsView.as_view(), name='hod_stats'),
 
     # Export Endpoints

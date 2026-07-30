@@ -248,3 +248,74 @@ class ExportSchedulePDFView(APIView):
         elements.append(table)
         doc.build(elements)
         return response
+
+
+class ScheduleGridView(APIView):
+    """
+    GET endpoint returning weekly schedule data pre-grouped in a 2D matrix
+    formatted specifically for frontend calendar/grid UI components.
+    """
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        user = request.user
+
+        # Filter schedule based on user role
+        if user.role == 'STUDENT':
+            dept_id = getattr(user.student_profile, 'department_id', None) if hasattr(user, 'student_profile') else None
+            schedules = WeeklySchedule.objects.filter(course__department_id=dept_id) if dept_id else WeeklySchedule.objects.all()
+        elif user.role == 'FACULTY':
+            schedules = WeeklySchedule.objects.filter(instructor=user)
+        else:  # HOD / Admin
+            schedules = WeeklySchedule.objects.all()
+
+        schedules = schedules.select_related('course', 'classroom', 'timeslot', 'instructor')
+        timeslots = TimeSlot.objects.all().order_by('start_time')
+
+        # Distinct days present in timeslots
+        days = list(dict.fromkeys([ts.day for ts in timeslots]))
+
+        # Construct unique timeslot intervals header
+        unique_intervals = []
+        seen_intervals = set()
+        for ts in timeslots:
+            interval_key = f"{ts.start_time.strftime('%H:%M')}-{ts.end_time.strftime('%H:%M')}"
+            if interval_key not in seen_intervals:
+                seen_intervals.add(interval_key)
+                unique_intervals.append({
+                    "start_time": ts.start_time.strftime("%H:%M"),
+                    "end_time": ts.end_time.strftime("%H:%M")
+                })
+
+        # Initialize empty grid: grid[DAY][TIMESLOT_ID] = None
+        grid = {day: {str(ts.id): None for ts in timeslots if ts.day == day} for day in days}
+
+        # Populate grid with scheduled classes
+        for item in schedules:
+            day = item.timeslot.day
+            ts_id = str(item.timeslot.id)
+
+            if day in grid and ts_id in grid[day]:
+                grid[day][ts_id] = {
+                    "schedule_id": item.id,
+                    "course": {
+                        "id": item.course.id,
+                        "code": item.course.code,
+                        "title": item.course.title
+                    },
+                    "classroom": {
+                        "id": item.classroom.id,
+                        "room_number": item.classroom.room_number,
+                        "capacity": item.classroom.capacity
+                    },
+                    "instructor": {
+                        "id": item.instructor.id,
+                        "name": item.instructor.get_full_name() or item.instructor.username
+                    }
+                }
+
+        return Response({
+            "days": days,
+            "intervals": unique_intervals,
+            "grid": grid
+        })

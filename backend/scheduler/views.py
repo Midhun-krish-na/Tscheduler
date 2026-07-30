@@ -13,6 +13,14 @@ from .serializers import TimeSlotSerializer, WeeklyScheduleSerializer, FacultyPr
 from academy.models import Classroom, Course
 
 
+import csv
+from django.http import HttpResponse
+
+from reportlab.lib.pagesizes import letter
+from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle
+from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+from reportlab.lib import colors
+
 class TimeSlotViewSet(viewsets.ModelViewSet):
     """
     API endpoint that allows academic TimeSlots to be managed.

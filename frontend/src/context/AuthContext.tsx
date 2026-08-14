@@ -4,11 +4,10 @@ import type { User } from '../types/auth';
 
 export interface AuthContextType {
   user: User | null;
-  accessToken: string | null;
-  isAuthenticated: boolean;
-  login: (token: string, userData: User) => void;
+  token: string | null;          // 👈 Added
+  isAuthenticated: boolean;      // 👈 Added
+  login: (email: string, password: string) => Promise<User>;
   logout: () => void;
 }
 
-// This file now ONLY exports the core context object configuration
 export const AuthContext = createContext<AuthContextType | undefined>(undefined);

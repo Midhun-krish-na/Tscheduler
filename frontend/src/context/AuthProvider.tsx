@@ -1,40 +1,63 @@
 // frontend/src/context/AuthProvider.tsx
 import React, { useState } from 'react';
-import { AuthContext } from './AuthContext';
-import type { AuthContextType } from './AuthContext';
 import type { User } from '../types/auth';
+import { authService } from '../services/authService';
+import { AuthContext } from './AuthContext';
+
+
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  // 1. Initialize user state from localStorage with safe parsing
   const [user, setUser] = useState<User | null>(() => {
     const savedUser = localStorage.getItem('user');
-    return savedUser ? JSON.parse(savedUser) : null;
+    if (savedUser) {
+      try {
+        return JSON.parse(savedUser) as User;
+      } catch (error) {
+        console.error('Failed to parse saved user session:', error);
+        localStorage.removeItem('user');
+        localStorage.removeItem('token');
+      }
+    }
+    return null;
   });
 
-  const [accessToken, setAccessToken] = useState<string | null>(() =>
-    localStorage.getItem('token')
-  );
+  // 2. Initialize token state from localStorage
+  const [token, setToken] = useState<string | null>(() => {
+    return localStorage.getItem('token');
+  });
 
-  const login = (token: string, userData: User) => {
-    setAccessToken(token);
-    setUser(userData);
-    localStorage.setItem('token', token);
+  // 3. Derived authentication status
+  const isAuthenticated = Boolean(token && user);
+
+  // 4. Login action handler
+  const login = async (email: string, password: string): Promise<User> => {
+    const response = await authService.login({ email, password });
+    const userData: User = response.user;
+    const newToken: string = response.access;
+
+    // Persist session to local storage
+    localStorage.setItem('token', newToken);
     localStorage.setItem('user', JSON.stringify(userData));
+
+    // Update React state
+    setToken(newToken);
+    setUser(userData);
+
+    return userData;
   };
 
+  // 5. Logout action handler
   const logout = () => {
-    setAccessToken(null);
-    setUser(null);
     localStorage.removeItem('token');
     localStorage.removeItem('user');
+    setToken(null);
+    setUser(null);
   };
 
-  const value: AuthContextType = {
-    user,
-    accessToken,
-    isAuthenticated: !!accessToken,
-    login,
-    logout,
-  };
-
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+  return (
+    <AuthContext.Provider value={{ user, token, isAuthenticated, login, logout }}>
+      {children}
+    </AuthContext.Provider>
+  );
 };

@@ -10,7 +10,8 @@ from .views import (
     HODStatsView,
     ExportScheduleCSVView,
     ExportSchedulePDFView,
-    ScheduleGridView  # Added
+    ScheduleGridView,
+    MarkBusyAndSubstituteView  # Added for substitution workflow
 )
 
 router = DefaultRouter()
@@ -26,8 +27,11 @@ urlpatterns = [
     
     # Role-Specific Dashboard API Endpoints
     path('my-schedule/', MyScheduleView.as_view(), name='my_schedule'),
-    path('grid/', ScheduleGridView.as_view(), name='schedule_grid'), # Added
+    path('grid/', ScheduleGridView.as_view(), name='schedule_grid'),
     path('stats/', HODStatsView.as_view(), name='hod_stats'),
+
+    # Teacher Busy & Substitution Action
+    path('schedules/<int:pk>/mark-busy/', MarkBusyAndSubstituteView.as_view(), name='mark_busy'),
 
     # Export Endpoints
     path('export/csv/', ExportScheduleCSVView.as_view(), name='export_schedule_csv'),

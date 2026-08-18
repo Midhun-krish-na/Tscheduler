@@ -4,14 +4,14 @@ from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
 from rest_framework import permissions
-
+from django.db import models
+from django.contrib.auth import get_user_model
 
 from .permissions import IsHODOrReadOnly
 from .services import CSPScheduler
 from .models import WeeklySchedule, TimeSlot, FacultyPreference
 from .serializers import TimeSlotSerializer, WeeklyScheduleSerializer, FacultyPreferenceSerializer
 from academy.models import Classroom, Course
-
 
 import csv
 from django.http import HttpResponse
@@ -20,6 +20,9 @@ from reportlab.lib.pagesizes import letter
 from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 from reportlab.lib import colors
+
+User = get_user_model()
+
 
 class TimeSlotViewSet(viewsets.ModelViewSet):
     """
@@ -35,7 +38,7 @@ class WeeklyScheduleViewSet(viewsets.ModelViewSet):
     API endpoint allowing users to view schedules, and HODs 
     to manually override/swap classroom or timeslot allocations via PATCH.
     """
-    queryset = WeeklySchedule.objects.all().select_related('course', 'classroom', 'timeslot', 'instructor')
+    queryset = WeeklySchedule.objects.all().select_related('course', 'classroom', 'timeslot', 'instructor', 'substitute_instructor')
     serializer_class = WeeklyScheduleSerializer
     permission_classes = [IsHODOrReadOnly]
 
@@ -62,20 +65,21 @@ class GenerateTimetableView(APIView):
                 "data": result
             }, status=status.HTTP_400_BAD_REQUEST)
 
+
 class MyScheduleView(APIView):
     """
     GET endpoint allowing the logged-in user to fetch 
-    only their assigned personal weekly classes.
+    their personal assigned primary classes as well as substituted classes.
     """
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
         user = request.user
         
-        # Filter schedule entries where the current user is assigned as instructor
-        schedules = WeeklySchedule.objects.filter(instructor=user).select_related(
-            'course', 'classroom', 'timeslot'
-        )
+        # Filter schedule entries where the current user is assigned as primary instructor or substitute
+        schedules = WeeklySchedule.objects.filter(
+            models.Q(instructor=user) | models.Q(substitute_instructor=user)
+        ).select_related('course', 'classroom', 'timeslot', 'instructor', 'substitute_instructor')
         
         serializer = WeeklyScheduleSerializer(schedules, many=True)
         return Response({
@@ -125,6 +129,7 @@ class HODStatsView(APIView):
             }
         }, status=status.HTTP_200_OK)
 
+
 class FacultyPreferenceViewSet(viewsets.ModelViewSet):
     """
     API endpoint allowing faculty to view, set, or delete 
@@ -136,6 +141,7 @@ class FacultyPreferenceViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         # Ensure faculty members can only view and manage their own preferences
         return FacultyPreference.objects.filter(faculty=self.request.user).select_related('timeslot')
+
 
 class ExportScheduleCSVView(APIView):
     """
@@ -151,20 +157,24 @@ class ExportScheduleCSVView(APIView):
             dept_id = getattr(user.student_profile, 'department_id', None) if hasattr(user, 'student_profile') else None
             schedules = WeeklySchedule.objects.filter(course__department_id=dept_id) if dept_id else WeeklySchedule.objects.all()
         elif user.role == 'FACULTY':
-            schedules = WeeklySchedule.objects.filter(instructor=user)
+            schedules = WeeklySchedule.objects.filter(
+                models.Q(instructor=user) | models.Q(substitute_instructor=user)
+            )
         else:  # HOD or Admin gets full schedule
             schedules = WeeklySchedule.objects.all()
 
-        schedules = schedules.select_related('course', 'classroom', 'timeslot', 'instructor')
+        schedules = schedules.select_related('course', 'classroom', 'timeslot', 'instructor', 'substitute_instructor')
 
         # Create HTTP response with CSV headers
         response = HttpResponse(content_type='text/csv')
         response['Content-Disposition'] = f'attachment; filename="{user.username}_schedule.csv"'
 
         writer = csv.writer(response)
-        writer.writerow(['Day', 'Start Time', 'End Time', 'Course Code', 'Course Title', 'Classroom', 'Instructor'])
+        writer.writerow(['Day', 'Start Time', 'End Time', 'Course Code', 'Course Title', 'Classroom', 'Instructor', 'Substitute Instructor', 'Status'])
 
         for item in schedules:
+            sub_name = item.substitute_instructor.get_full_name() or item.substitute_instructor.username if item.substitute_instructor else "N/A"
+            status_text = "Busy (Substituted)" if item.is_busy else "Regular"
             writer.writerow([
                 item.timeslot.get_day_display(),
                 item.timeslot.start_time.strftime('%H:%M'),
@@ -172,7 +182,9 @@ class ExportScheduleCSVView(APIView):
                 item.course.code,
                 item.course.title,
                 item.classroom.room_number,
-                item.instructor.get_full_name() or item.instructor.username
+                item.instructor.get_full_name() or item.instructor.username,
+                sub_name,
+                status_text
             ])
 
         return response
@@ -192,11 +204,13 @@ class ExportSchedulePDFView(APIView):
             dept_id = getattr(user.student_profile, 'department_id', None) if hasattr(user, 'student_profile') else None
             schedules = WeeklySchedule.objects.filter(course__department_id=dept_id) if dept_id else WeeklySchedule.objects.all()
         elif user.role == 'FACULTY':
-            schedules = WeeklySchedule.objects.filter(instructor=user)
+            schedules = WeeklySchedule.objects.filter(
+                models.Q(instructor=user) | models.Q(substitute_instructor=user)
+            )
         else:  # HOD or Admin
             schedules = WeeklySchedule.objects.all()
 
-        schedules = schedules.select_related('course', 'classroom', 'timeslot', 'instructor')
+        schedules = schedules.select_related('course', 'classroom', 'timeslot', 'instructor', 'substitute_instructor')
 
         # Create PDF response
         response = HttpResponse(content_type='application/pdf')
@@ -222,12 +236,18 @@ class ExportSchedulePDFView(APIView):
         data = [['Day', 'Time', 'Course', 'Room', 'Instructor']]
         for item in schedules:
             time_str = f"{item.timeslot.start_time.strftime('%H:%M')} - {item.timeslot.end_time.strftime('%H:%M')}"
+            
+            instructor_text = item.instructor.get_full_name() or item.instructor.username
+            if item.substitute_instructor:
+                sub_name = item.substitute_instructor.get_full_name() or item.substitute_instructor.username
+                instructor_text += f" (Sub: {sub_name})"
+
             data.append([
                 item.timeslot.get_day_display(),
                 time_str,
                 f"{item.course.code}: {item.course.title}",
                 item.classroom.room_number,
-                item.instructor.get_full_name() or item.instructor.username
+                instructor_text
             ])
 
         # PDF Table Styling
@@ -254,22 +274,38 @@ class ScheduleGridView(APIView):
     """
     GET endpoint returning weekly schedule data pre-grouped in a 2D matrix
     formatted specifically for frontend calendar/grid UI components.
+    Supports multi-semester filtering via ?semester= query parameter.
     """
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
         user = request.user
+        semester_param = request.query_params.get('semester')
 
-        # Filter schedule based on user role
+        # Filter schedule based on user role and optional semester parameter
         if user.role == 'STUDENT':
             dept_id = getattr(user.student_profile, 'department_id', None) if hasattr(user, 'student_profile') else None
+            user_sem = getattr(user.student_profile, 'semester', None) if hasattr(user, 'student_profile') else None
             schedules = WeeklySchedule.objects.filter(course__department_id=dept_id) if dept_id else WeeklySchedule.objects.all()
+            
+            # Apply semester filter from query param or student profile
+            target_sem = semester_param or user_sem
+            if target_sem:
+                schedules = schedules.filter(course__semester=target_sem)
+
         elif user.role == 'FACULTY':
-            schedules = WeeklySchedule.objects.filter(instructor=user)
+            schedules = WeeklySchedule.objects.filter(
+                models.Q(instructor=user) | models.Q(substitute_instructor=user)
+            )
+            if semester_param:
+                schedules = schedules.filter(course__semester=semester_param)
+
         else:  # HOD / Admin
             schedules = WeeklySchedule.objects.all()
+            if semester_param:
+                schedules = schedules.filter(course__semester=semester_param)
 
-        schedules = schedules.select_related('course', 'classroom', 'timeslot', 'instructor')
+        schedules = schedules.select_related('course', 'classroom', 'timeslot', 'instructor', 'substitute_instructor')
         timeslots = TimeSlot.objects.all().order_by('start_time')
 
         # Distinct days present in timeslots
@@ -298,10 +334,12 @@ class ScheduleGridView(APIView):
             if day in grid and ts_id in grid[day]:
                 grid[day][ts_id] = {
                     "schedule_id": item.id,
+                    "is_busy": item.is_busy,
                     "course": {
                         "id": item.course.id,
                         "code": item.course.code,
-                        "title": item.course.title
+                        "title": item.course.title,
+                        "semester": getattr(item.course, 'semester', None)
                     },
                     "classroom": {
                         "id": item.classroom.id,
@@ -311,7 +349,11 @@ class ScheduleGridView(APIView):
                     "instructor": {
                         "id": item.instructor.id,
                         "name": item.instructor.get_full_name() or item.instructor.username
-                    }
+                    },
+                    "substitute_instructor": {
+                        "id": item.substitute_instructor.id,
+                        "name": item.substitute_instructor.get_full_name() or item.substitute_instructor.username
+                    } if item.substitute_instructor else None
                 }
 
         return Response({
@@ -319,3 +361,72 @@ class ScheduleGridView(APIView):
             "intervals": unique_intervals,
             "grid": grid
         })
+
+
+class MarkBusyAndSubstituteView(APIView):
+    """
+    POST /api/v1/scheduler/schedules/{id}/mark-busy/
+    Allows an assigned primary instructor (or HOD) to mark a class session 
+    as busy and delegate an available substitute instructor.
+    """
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, pk):
+        try:
+            schedule = WeeklySchedule.objects.get(pk=pk)
+        except WeeklySchedule.DoesNotExist:
+            return Response({
+                "status": "error",
+                "code": 404,
+                "message": "Schedule entry not found.",
+                "errors": {}
+            }, status=status.HTTP_404_NOT_FOUND)
+
+        # Authorization: Only primary instructor or HOD can modify status
+        if request.user != schedule.instructor and request.user.role != 'HOD':
+            return Response({
+                "status": "error",
+                "code": 403,
+                "message": "Only the assigned instructor or HOD can modify this class session.",
+                "errors": {}
+            }, status=status.HTTP_403_FORBIDDEN)
+
+        is_busy = request.data.get('is_busy', True)
+        substitute_id = request.data.get('substitute_instructor_id')
+
+        schedule.is_busy = is_busy
+
+        if substitute_id:
+            try:
+                sub_user = User.objects.get(id=substitute_id, role='FACULTY')
+                if sub_user == schedule.instructor:
+                    return Response({
+                        "status": "error",
+                        "code": 400,
+                        "message": "Substitute instructor cannot be the primary assigned instructor.",
+                        "errors": {"substitute_instructor_id": ["Primary instructor selected as substitute."]}
+                    }, status=status.HTTP_400_BAD_REQUEST)
+
+                schedule.substitute_instructor = sub_user
+            except User.DoesNotExist:
+                return Response({
+                    "status": "error",
+                    "code": 400,
+                    "message": "Invalid substitute instructor selected.",
+                    "errors": {"substitute_instructor_id": ["Faculty user not found."]}
+                }, status=status.HTTP_400_BAD_REQUEST)
+        elif not is_busy:
+            schedule.substitute_instructor = None
+
+        schedule.save()
+
+        return Response({
+            "status": "success",
+            "message": "Class status and substitution updated successfully.",
+            "data": {
+                "schedule_id": schedule.id,
+                "is_busy": schedule.is_busy,
+                "instructor": schedule.instructor.username,
+                "substitute_instructor": schedule.substitute_instructor.username if schedule.substitute_instructor else None
+            }
+        }, status=status.HTTP_200_OK)

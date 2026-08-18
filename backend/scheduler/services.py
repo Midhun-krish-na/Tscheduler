@@ -18,7 +18,13 @@ class CSPScheduler:
         self.errors = []
 
     def load_data(self):
-        self.courses = list(Course.objects.filter(instructor__isnull=False))
+        # Only load courses assigned to ACTIVE faculty members
+        self.courses = list(
+            Course.objects.filter(
+                instructor__isnull=False,
+                instructor__faculty_profile__is_active_faculty=True
+            ).select_related('instructor', 'instructor__faculty_profile')
+        )
         self.classrooms = list(Classroom.objects.all())
         self.timeslots = list(TimeSlot.objects.all())
 
@@ -30,16 +36,21 @@ class CSPScheduler:
     def is_valid_assignment(self, course, classroom, timeslot, current_assignments):
         instructor = course.instructor
 
-        # 1. Hard Constraint: Faculty Unavailability
+        # 1. Hard Constraint: Active Faculty Check
+        faculty_profile = getattr(instructor, 'faculty_profile', None)
+        if faculty_profile and not faculty_profile.is_active_faculty:
+            return False
+
+        # 2. Hard Constraint: Faculty Unavailability
         pref = self.preferences.get((instructor.id, timeslot.id))
         if pref == FacultyPreference.PreferenceType.UNAVAILABLE:
             return False
 
-        # 2. Hard Constraint: Room Capacity Check
+        # 3. Hard Constraint: Room Capacity Check
         if classroom.capacity < course.expected_students:
             return False
 
-        # 3. Hard Constraints: No Room or Instructor Double Booking
+        # 4. Hard Constraints: No Room or Instructor Double Booking
         for assignment in current_assignments:
             # Same classroom at the same time?
             if assignment['classroom'].id == classroom.id and assignment['timeslot'].id == timeslot.id:
@@ -110,7 +121,7 @@ class CSPScheduler:
             return {
                 "success": False,
                 "scheduled_classes": 0,
-                "errors": ["No courses with assigned instructors were found to schedule."]
+                "errors": ["No courses with active assigned instructors were found to schedule."]
             }
 
         # Run the CSP Backtracking Solver

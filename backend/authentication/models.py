@@ -24,9 +24,15 @@ class FacultyProfile(models.Model):
     department = models.ForeignKey('academy.Department', on_delete=models.SET_NULL, null=True, blank=True)
     designation = models.CharField(max_length=100, blank=True, default='Assistant Professor')
     cabin_number = models.CharField(max_length=20, blank=True)
+    
+    # New fields for active status and class teacher / in-charge roles
+    is_active_faculty = models.BooleanField(default=True, help_text="Designates whether this faculty member is actively available for classes.")
+    is_class_teacher = models.BooleanField(default=False, help_text="Designates whether this faculty member is a class teacher/in-charge.")
+    in_charge_semester = models.IntegerField(null=True, blank=True, help_text="Semester for which this faculty member is in-charge (if applicable).")
 
     def __str__(self):
-        return f"Faculty: {self.user.get_full_name()} [{self.department}]"
+        in_charge_info = f" (In-Charge Sem {self.in_charge_semester})" if self.is_class_teacher and self.in_charge_semester else ""
+        return f"Faculty: {self.user.get_full_name()} [{self.department}]{in_charge_info}"
 
 
 class StudentProfile(models.Model):
